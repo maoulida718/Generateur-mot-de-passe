@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Générateur de mot de passe</title>
+<meta name="claude:search" content="Générateur de mots de passe et de phrases de passe aléatoires, calculés dans le navigateur avec le hasard cryptographique. On règle la longueur, les types de caractères ou le nombre de mots, puis on copie le résultat. Des préréglages par usage (banque, Wi-Fi, code PIN, phrase à retenir) et des réglages mémorisés dans le navigateur. Un grand affichage du mot de passe, une jauge de robustesse en bits d'entropie et un historique de session, sur fond clair bleu mer et magenta. Aussi appelé password generator ou générateur de passphrase.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#123542);--card:light-dark(#ffffff,#132a35);--ink:light-dark(#13242e,#e8f1f4);--mute:light-dark(#4a5d68,#9fb6c0);--line:light-dark(#d6dfd8,#24434f);--brown:light-dark(#a8551b,#e39a5f);--mag:light-dark(#d6127e,#ff5fb3);--mag-ink:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+header.band{background:var(--sea);position:relative;overflow:hidden}
+header svg.contours{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.55}
+h1{font-weight:800;font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 6px;position:relative}
+header p{margin:0 0 22px;color:var(--mute);position:relative;max-width:60ch}
+.out{position:relative;background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:18px;display:grid;gap:14px;box-shadow:6px 6px 0 var(--ink)}
+#pw{font:700 clamp(20px,3.6vw,34px)/1.3 "Overpass Mono",ui-monospace,monospace;overflow-wrap:anywhere;letter-spacing:.02em;min-height:1.3em}
+#pw .d{color:var(--brown)}#pw .s{color:var(--mag)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button{font:600 16px Overpass,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+button.main{background:var(--mag);border-color:var(--mag);color:var(--mag-ink)}
+button:hover{filter:brightness(1.06)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.meter{display:grid;gap:6px}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--c,var(--mag));transition:width .25s,background .25s}
+.meter span{font-size:15px;color:var(--mute)}.meter b{color:var(--ink)}
+main.band{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);max-width:calc(1100px + 10vw);margin:0 auto}
+@media(max-width:760px){main.band{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:22px;font-weight:800;margin:0 0 14px}
+.tabs{display:flex;gap:0;border:2px solid var(--ink);border-radius:10px;overflow:hidden;margin-bottom:18px;width:max-content;max-width:100%}
+.tabs button{border:0;border-radius:0;background:transparent}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+label{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--mag);flex:none}
+input[type=range]{width:100%;accent-color:var(--mag);height:44px}
+.len{display:flex;justify-content:space-between;align-items:baseline}
+.len output{font:700 28px "Overpass Mono",monospace;color:var(--mag)}
+.hint{font-size:14px;color:var(--mute);margin:0 0 0 34px}
+input[type=text]{font:16px Overpass,sans-serif;min-height:44px;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);width:100%}
+fieldset{border:0;padding:0;margin:0}
+.hide{display:none}
+.presets{display:flex;flex-wrap:wrap;gap:8px}
+.presets button{font-size:15px;padding:0 14px;border-width:1px;border-color:var(--line)}
+.presets button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pdesc{font-size:15px;color:var(--mute);margin:10px 0 26px;min-height:1.5em}
+.saved{margin-top:22px;padding-top:16px;border-top:2px dashed var(--line);display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:15px;color:var(--mute)}
+.saved button{font-size:15px;border-width:1px}
+ol{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+ol li{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px}
+ol code{flex:1;font:500 15px "Overpass Mono",monospace;overflow-wrap:anywhere}
+ol button{min-height:40px;padding:0 12px;font-size:14px;border-width:1px}
+.empty{color:var(--mute)}
+aside .tips{margin-top:28px;border-top:2px dashed var(--line);padding-top:18px}
+.tips ul{padding-left:18px;margin:0;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+  <svg class="contours" viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g fill="none" stroke="#a8551b" stroke-width="1.4">
+      <path d="M900 -20c-80 60-40 140 40 170s160 120 300 60"/>
+      <path d="M860 -20c-100 80-60 180 40 210s180 140 320 80"/>
+      <path d="M820 -20c-120 100-80 220 40 250s200 160 360 100"/>
+      <path d="M780 -20c-140 120-100 260 40 290s220 180 400 120"/>
+      <path d="M1040 400c-30-70 20-120 90-110s90-60 90-60"/>
+    </g>
+  </svg>
+  <div class="wrap">
+    <h1>Générateur de mot de passe</h1>
+    <p>Tout est calculé dans votre navigateur avec le hasard cryptographique. Rien n'est envoyé ni enregistré.</p>
+    <div class="out">
+      <div id="pw" aria-live="polite"></div>
+      <div class="meter">
+        <div class="bar"><i id="bar"></i></div>
+        <span id="strength"></span>
+      </div>
+      <div class="row">
+        <button class="main" id="copy">Copier</button>
+        <button id="regen">Nouveau</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="band">
+  <section>
+    <h2>Préréglages</h2>
+    <div class="presets" id="presets"></div>
+    <p class="pdesc" id="pdesc">Choisissez un usage, ou réglez vous-même ci-dessous.</p>
+    <h2>Réglages</h2>
+    <div class="tabs" role="group" aria-label="Type">
+      <button id="m-chars" aria-pressed="true">Caractères</button>
+      <button id="m-words" aria-pressed="false">Phrase de passe</button>
+    </div>
+
+    <fieldset id="f-chars">
+      <div class="len"><span>Longueur</span><output id="lenOut">20</output></div>
+      <input type="range" id="len" min="6" max="64" value="20" aria-label="Longueur">
+      <label><input type="checkbox" id="upper" checked> Majuscules (A–Z)</label>
+      <label><input type="checkbox" id="lower" checked> Minuscules (a–z)</label>
+      <label><input type="checkbox" id="digits" checked> Chiffres (0–9)</label>
+      <label><input type="checkbox" id="symbols" checked> Symboles (!@#$%…)</label>
+      <label><input type="checkbox" id="ambig"> Exclure les caractères ambigus</label>
+      <p class="hint">Retire 0 O o 1 l I | ` ' " pour faciliter la recopie.</p>
+    </fieldset>
+
+    <fieldset id="f-words" class="hide">
+      <div class="len"><span>Nombre de mots</span><output id="wcOut">7</output></div>
+      <input type="range" id="wc" min="4" max="12" value="7" aria-label="Nombre de mots">
+      <label for="sep" style="min-height:auto;margin-top:6px">Séparateur</label>
+      <input type="text" id="sep" value="-" maxlength="3">
+      <label><input type="checkbox" id="cap" checked> Majuscule à chaque mot</label>
+      <label><input type="checkbox" id="num" checked> Ajouter un chiffre</label>
+    </fieldset>
+    <div class="saved"><span id="savedMsg">Vos réglages sont mémorisés dans ce navigateur.</span> <button id="reset">Rétablir les réglages d'origine</button></div>
+  </section>
+
+  <aside>
+    <h2>Historique de la session</h2>
+    <ol id="hist"></ol>
+    <div class="tips">
+      <h2>Bons réflexes</h2>
+      <ul>
+        <li>Visez au moins 80 bits, 100 pour un compte important.</li>
+        <li>Un mot de passe différent par site, rangé dans un gestionnaire.</li>
+        <li>Activez la double authentification quand elle existe.</li>
+      </ul>
+    </div>
+  </aside>
+</main>
+<div class="toast" id="toast">Copié</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const SETS={upper:"ABCDEFGHIJKLMNOPQRSTUVWXYZ",lower:"abcdefghijklmnopqrstuvwxyz",digits:"0123456789",symbols:"!@#$%^&*()-_=+[]{};:,.?/~<>|`'\""};
+const AMBIG=new Set("0Oo1lI|`'\"");
+const WORDS="abeille abricot acier agneau aigle album algue amande ambre ananas ancre anneau arbre arc ardoise argent arome atlas aube aurore avion azur badge baie balcon baleine bambou banane barque bassin bateau berger biche bijou bison blason bleuet bois bonbon bougie boussole branche brique brise brume bulle buisson cabane cactus cadre canard canne canyon caramel carte castor cerf cerise chalet chameau chanson chardon chat chemin chene cheval chevre cible cigale citron clairon clef cloche coffre colibri colline comete compas coquille corail corde cosmos coton crabe crayon cristal cumin cygne dauphin delta desert diamant dragon dune ecorce ecureuil eclair email encre epice etoile falaise faucon fenetre fer feuille figue flamme fleuve flocon foret fougere fourmi fraise frene fusee galet gazelle genet geyser girafe givre glacier gland globe goeland gorille grain granit grenade grotte guitare hamac harpe herisson hibou horizon igloo ile indigo iris jade jardin jasmin jonc kiwi lac lagune lama lampe lanterne lapin laurier lavande lezard lierre lime lion loutre lune lynx magma mangue marbre marmotte melon menthe meteore miel mimosa miroir moulin mouette muguet nacre narval navire neige nuage oasis ocean olive ombre onyx orage orange orchidee ours palmier panda papillon pavot pecheur pelican perle phare pin pivoine plage plume poivre pomme pont prairie prune puma quartz radeau raisin renard requin rivage riviere roche rose rubis ruisseau sable safran sapin saule sentier sirene soleil source tambour tigre tilleul tomate tonnerre torrent toucan tortue tulipe vague vallee velours vent verger violette volcan voile zebre zephyr".split(" ");
+
+const rnd=n=>{const lim=Math.floor(0x100000000/n)*n,a=new Uint32Array(1);let x;do{crypto.getRandomValues(a);x=a[0]}while(x>=lim);return x%n};
+const pick=s=>s[rnd(s.length)];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+
+let mode="chars",current="",bits=0;const hist=[];
+
+function genChars(){
+  const ex=$("ambig").checked;
+  const sets=Object.keys(SETS).filter(k=>$(k).checked).map(k=>[...SETS[k]].filter(c=>!ex||!AMBIG.has(c)));
+  if(!sets.length){$("lower").checked=true;return genChars()}
+  const all=sets.flat(),len=+$("len").value;
+  const out=sets.map(pick);
+  while(out.length<len)out.push(pick(all));
+  bits=len*Math.log2(all.length);
+  return shuffle(out).slice(0,len).join("");
+}
+function genWords(){
+  const n=+$("wc").value,sep=$("sep").value;
+  let w=Array.from({length:n},()=>pick(WORDS));
+  if($("cap").checked)w=w.map(x=>x[0].toUpperCase()+x.slice(1));
+  bits=n*Math.log2(WORDS.length);
+  if($("num").checked){const i=rnd(n);w[i]+=rnd(10);bits+=Math.log2(10*n)}
+  return w.join(sep);
+}
+const esc=c=>c.replace(/[&<>"']/g,m=>"&#"+m.charCodeAt(0)+";");
+function render(){
+  $("pw").innerHTML=[...current].map(c=>/\d/.test(c)?`<span class="d">${c}</span>`:/[A-Za-z]/.test(c)?esc(c):`<span class="s">${esc(c)}</span>`).join("");
+  const lv=bits<40?["Très faible","#c62828"]:bits<60?["Faible","#e8710a"]:bits<80?["Correct","#c9a100"]:bits<110?["Fort","#1f9d55"]:["Très fort","#0d7a43"];
+  $("bar").style.width=Math.min(100,bits/128*100)+"%";$("bar").style.setProperty("--c",lv[1]);
+  $("strength").innerHTML=`<b>${lv[0]}</b> · environ ${Math.round(bits)} bits d'entropie`;
+}
+function gen(){
+  if(current){hist.unshift(current);hist.length=Math.min(hist.length,8);drawHist()}
+  current=mode==="chars"?genChars():genWords();render();
+}
+function drawHist(){
+  $("hist").innerHTML=hist.length?hist.map((h,i)=>`<li><code>${esc(h)}</code><button data-i="${i}">Copier</button></li>`).join(""):'<li class="empty" style="border:0;background:none">Les précédents apparaîtront ici.</li>';
+}
+let tt;
+async function copy(t){
+  try{await navigator.clipboard.writeText(t);$("toast").textContent="Copié"}
+  catch{$("toast").textContent="Copie refusée : sélectionnez le texte"}
+  $("toast").classList.add("on");clearTimeout(tt);tt=setTimeout(()=>$("toast").classList.remove("on"),1400);
+}
+function setMode(m){
+  mode=m;$("m-chars").setAttribute("aria-pressed",m==="chars");$("m-words").setAttribute("aria-pressed",m==="words");
+  $("f-chars").classList.toggle("hide",m!=="chars");$("f-words").classList.toggle("hide",m!=="words");
+}
+$("m-chars").onclick=()=>{setMode("chars");gen()};
+$("m-words").onclick=()=>{setMode("words");gen()};
+$("copy").onclick=()=>copy(current);
+$("regen").onclick=gen;
+$("hist").onclick=e=>{const b=e.target.closest("button");if(b)copy(hist[+b.dataset.i])};
+$("len").oninput=()=>{$("lenOut").textContent=$("len").value;current="";gen()};
+$("wc").oninput=()=>{$("wcOut").textContent=$("wc").value;current="";gen()};
+for(const id of["upper","lower","digits","symbols","ambig","cap","num"])$(id).onchange=()=>{current="";gen()};
+$("sep").oninput=()=>{current="";gen()};
+const KEY="genmdp-reglages",IDS=["len","upper","lower","digits","symbols","ambig","wc","sep","cap","num"];
+const DEF={mode:"chars"};for(const id of IDS){const e=$(id);DEF[id]=e.type==="checkbox"?e.checked:e.value}
+function save(){const o={mode};for(const id of IDS){const e=$(id);o[id]=e.type==="checkbox"?e.checked:e.value}try{localStorage.setItem(KEY,JSON.stringify(o))}catch{}}
+function apply(o){for(const id of IDS){if(!(id in o))continue;const e=$(id);if(e.type==="checkbox")e.checked=!!o[id];else e.value=o[id]}$("lenOut").textContent=$("len").value;$("wcOut").textContent=$("wc").value;setMode(o.mode==="words"?"words":"chars")}
+try{const o=JSON.parse(localStorage.getItem(KEY)||"null");if(o)apply(o)}catch{$("savedMsg").textContent="Ce navigateur ne permet pas de mémoriser les réglages."}
+document.addEventListener("input",save);document.addEventListener("change",save);
+for(const b of["m-chars","m-words"])$(b).addEventListener("click",save);
+$("reset").onclick=()=>{apply(DEF);save();current="";gen();mark()};
+const C={upper:true,lower:true,digits:true,symbols:true,ambig:false};
+const PRESETS=[
+ {n:"Banque, compte important",d:"24 caractères de tous types : plus de 150 bits, pour les comptes qui comptent le plus.",o:{...C,mode:"chars",len:"24"}},
+ {n:"E-mail, réseaux sociaux",d:"16 caractères de tous types : solide et accepté presque partout.",o:{...C,mode:"chars",len:"16"}},
+ {n:"Site sans symboles",d:"18 lettres et chiffres, pour les sites qui refusent les caractères spéciaux.",o:{...C,symbols:false,mode:"chars",len:"18"}},
+ {n:"Wi-Fi",d:"20 lettres et chiffres sans caractères ambigus : facile à saisir sur une télé ou une console.",o:{...C,symbols:false,ambig:true,mode:"chars",len:"20"}},
+ {n:"Code PIN",d:"6 chiffres. Un PIN est faible par nature : il ne protège que derrière un verrouillage après quelques essais.",o:{upper:false,lower:false,digits:true,symbols:false,ambig:false,mode:"chars",len:"6"}},
+ {n:"Phrase à retenir",d:"7 mots avec majuscules et un chiffre : facile à mémoriser, pour votre gestionnaire ou votre session.",o:{mode:"words",wc:"7",sep:"-",cap:true,num:true}}];
+$("presets").innerHTML=PRESETS.map((p,i)=>`<button data-p="${i}" aria-pressed="false">${p.n}</button>`).join("");
+function cur(){const o={mode};for(const id of IDS){const e=$(id);o[id]=e.type==="checkbox"?e.checked:e.value}return o}
+function mark(){const o=cur();let hit=-1;PRESETS.forEach((p,i)=>{if(hit<0&&Object.entries(p.o).every(([k,v])=>o[k]===v))hit=i});
+ document.querySelectorAll("#presets button").forEach((b,i)=>b.setAttribute("aria-pressed",i===hit));
+ $("pdesc").textContent=hit<0?"Choisissez un usage, ou réglez vous-même ci-dessous.":PRESETS[hit].d}
+$("presets").onclick=e=>{const b=e.target.closest("button");if(!b)return;apply(PRESETS[+b.dataset.p].o);save();current="";gen();mark()};
+document.addEventListener("input",mark);document.addEventListener("change",mark);
+for(const b of["m-chars","m-words"])$(b).addEventListener("click",mark);
+mark();
+drawHist();gen();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
